@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Seller Shop — THE LUXURY FIT</title>
+  <meta name="description" content="Browse products from an independent seller on THE LUXURY FIT.">
+  <meta property="og:site_name" content="THE LUXURY FIT">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Seller Shop — THE LUXURY FIT">
+  <meta property="og:description" content="Browse products from an independent seller on THE LUXURY FIT.">
+  <meta property="og:image" content="/images/hero.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <script defer src="/_vercel/insights/script.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@300;400;500;600;700&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@300;400;500;600;700&display=swap"></noscript>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <main id="store-root"><div class="store-banner"></div></main>
+  <script src="/js/common.js?v=20261223b"></script>
+  <script>
+  (async () => {
+    const { I, $, esc, date, api, stars, avatar, productCard, cacheProducts, renderLayout, reveal, qs, toast, modal, getSession, compressImage } = TOF;
+    await renderLayout();
+    let data;
+    try { data = await api('/api/sellers/' + qs('id')); }
+    catch { $('#store-root').innerHTML = `<div class="container empty">${I.store}<h1>Seller not found</h1><a class="btn mt-2" href="/">Go home</a></div>`; return; }
+    const [{ seller: s, products }, sess] = await Promise.all([Promise.resolve(data), getSession()]);
+    const isOwner = !!(sess?.seller && String(sess.seller._id) === String(s._id));
+    document.title = (s.shopName || s.name) + ' — THE LUXURY FIT';
+    cacheProducts(products);
+    $('#store-root').innerHTML = `
+      <div class="store-banner"></div>
+      <div class="container">
+        <div class="store-head">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex-shrink:0">
+            <div id="sp-avatar-box">${avatar(s)}</div>
+            ${isOwner ? `<label class="btn btn-sm btn-gold" style="cursor:pointer;font-size:.75rem;padding:5px 10px">Upload photo<input type="file" id="sp-avatar-file" accept="image/*" hidden></label>` : ''}
+          </div>
+          <div class="grow">
+            ${s.verified
+              ? `<span class="pill">${I.check.replace('<svg', '<svg width="12"')} Verified seller</span>`
+              : `<button type="button" class="pill neutral verify-badge-off" id="unverified-badge" title="Store not verified — click for details">${I.check.replace('<svg', '<svg width="12"')} Verified seller</button>`}
+            ${s.sales >= 1000 ? `<span class="pill success" style="margin-left:6px">1K+ Orders</span>` : ''}
+            <h1 style="margin:10px 0 4px;font-size:2.4rem">${esc(s.shopName)}</h1>
+            <p class="text-2 mb-0" style="max-width:640px">${esc(s.bio || 'Welcome to my shop!')}</p>
+            <div class="store-stats">
+              <div><strong>${products.length}</strong><span>Products</span></div>
+              <div><strong>${s.rating || '—'} ★</strong><span>${s.reviews} reviews</span></div>
+              <div><strong>${Number(s.sales || 0).toLocaleString()}</strong><span>Total sales</span></div>
+              <div><strong>${Number(s.followers || 0).toLocaleString()}</strong><span>Followers</span></div>
+              <div><strong>${date(s.createdAt)}</strong><span>Joined</span></div>
+            </div>
+          </div>
+          <button class="btn btn-danger btn-sm" id="report-seller-btn">${I.flag} Report seller</button>
+        </div>
+        <section class="section-sm">
+          <div class="section-head"><h2>Products by ${esc(s.shopName)}</h2></div>
+          <div class="product-grid">${products.map(p => productCard({ ...p, seller: s })).join('') || '<p class="muted">This seller has no products yet.</p>'}</div>
+        </section>
+      </div>`;
+    reveal();
+
+    if ($('#sp-avatar-file')) {
+      $('#sp-avatar-file').onchange = async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        try {
+          const compressed = await compressImage(f, 600, 0.85);
+          const fd = new FormData();
+          fd.append('avatar', compressed);
+          const r = await api('/api/auth/avatar', { method: 'POST', body: fd });
+          s.avatar = r.avatar;
+          $('#sp-avatar-box').innerHTML = avatar(s);
+          toast('Shop profile photo updated!', 'success');
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      };
+    }
+
+    if ($('#unverified-badge')) {
+      $('#unverified-badge').onclick = () => modal('Store Verification Required', `
+        <p class="text-2">This store is <strong style="color:var(--text)">not verified yet</strong>.</p>
+        <p class="text-2">If you own this store, please contact <strong style="color:var(--text)">THE LUXURY FIT Support</strong> in live chat so our team can review and approve your store.</p>
+        <div class="flex wrap mt-3" style="justify-content:flex-end;gap:10px">
+          <button type="button" class="btn" data-close>Close</button>
+          <button type="button" class="btn btn-gold" id="sp-open-chat">Open Support Chat</button>
+        </div>`, {
+        onOpen: (m, close) => {
+          m.querySelector('#sp-open-chat').onclick = () => {
+            close();
+            if (window.TOFChat) window.TOFChat.open({ text: 'Hello Support, I would like to verify my store: ' + (s.shopName || s.name) });
+            else document.getElementById('chat-fab')?.click();
+          };
+        },
+      });
+    }
+
+    $('#report-seller-btn').onclick = () => modal('Report this seller', `
+      <form id="report-form">
+        <p class="text-2">Tell us what went wrong. Reports are reviewed by our team.</p>
+        <div class="field"><label for="rp-reason">Reason</label>
+          <select class="input" id="rp-type"><option>Item not received</option><option>Counterfeit / fake item</option><option>Item not as described</option><option>Scam or fraud</option><option>Other</option></select></div>
+        <div class="field"><label for="rp-reason">Details</label><textarea class="input" id="rp-reason" required minlength="5" placeholder="Describe the problem…"></textarea></div>
+        <div class="grid-2">
+          <div class="field"><label for="rp-name">Your name</label><input class="input" id="rp-name"></div>
+          <div class="field"><label for="rp-email">Email</label><input class="input" type="email" id="rp-email"></div>
+        </div>
+        <button class="btn btn-danger btn-block" id="submit-report">Send report</button>
+      </form>`, { onOpen: (m, close) => {
+        m.querySelector('#report-form').onsubmit = async e => {
+          e.preventDefault();
+          try {
+            const r = await api(`/api/sellers/${s._id}/report`, { method: 'POST', body: { reason: m.querySelector('#rp-type').value + ': ' + m.querySelector('#rp-reason').value, name: m.querySelector('#rp-name').value, email: m.querySelector('#rp-email').value } });
+            toast(r.message, 'success'); close();
+          } catch (err) { toast(err.message, 'error'); }
+        };
+      }});
+  })();
+  </script>
+</body>
+</html>
